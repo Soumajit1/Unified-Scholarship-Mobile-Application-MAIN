@@ -173,43 +173,30 @@ export default function Apply() {
       return;
     }
 
-    setTimeout(() => {
-      alert(`Successfully uploaded ${file.name}!`);
-      setUploadedFiles((prev) => {
-        const updated = { ...prev, [stateKey]: file.name };
-        localStorage.setItem("student_documents", JSON.stringify(updated));
-        return updated;
-      });
-
-      const reader = new FileReader();
-      reader.onloadend = async () => {
-        try {
-          const localforage = (await import("localforage")).default;
-          if (stateKey === "profilePhoto") {
-            await localforage.setItem("student_profile_photo_data", reader.result);
-          }
-
-          const docData = (await localforage.getItem("student_documents_data")) || {};
-          docData[stateKey] = reader.result;
-          await localforage.setItem("student_documents_data", docData);
-
-          const email = personal.email;
-          if (email) {
-            const usersDbDocs = (await localforage.getItem("users_db_docs")) || {};
-            if (!usersDbDocs[email]) usersDbDocs[email] = { docData: {} };
-            if (stateKey === "profilePhoto") {
-              usersDbDocs[email].photo = reader.result;
-            } else {
-              usersDbDocs[email].docData[stateKey] = reader.result;
-            }
-            await localforage.setItem("users_db_docs", usersDbDocs);
-          }
-        } catch (error) {
-          console.warn("Storage quota exceeded or localforage error for document blobs.", error);
-        }
-      };
-      reader.readAsDataURL(file);
-    }, 300);
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      try {
+        const { getActiveStudentEmail, saveStudentDocumentBlob, syncStudentSessionToUsersDb } = await import("@/lib/docStorage");
+        const email = getActiveStudentEmail(personal);
+        await saveStudentDocumentBlob({
+          docKey: stateKey,
+          dataUrl: reader.result,
+          fileName: file.name,
+          email,
+        });
+        setUploadedFiles((prev) => {
+          const updated = { ...prev, [stateKey]: file.name };
+          localStorage.setItem("student_documents", JSON.stringify(updated));
+          if (email) syncStudentSessionToUsersDb({ email, documents: updated });
+          return updated;
+        });
+        alert(`Successfully uploaded ${file.name}!`);
+      } catch (error) {
+        console.warn("Storage quota exceeded or localforage error for document blobs.", error);
+        alert("Failed to store document locally.");
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const validateApplicationForm = () => {
@@ -269,68 +256,71 @@ export default function Apply() {
 
     setIsSubmitting(true);
     try {
-      localStorage.setItem("student_personal", JSON.stringify(personal));
+      const { normalizeEmail, syncStudentSessionToUsersDb, syncAllActiveStudentDocsToArchive } = await import("@/lib/docStorage");
+      const currentEmail = normalizeEmail(personal.email);
+      const normalizedPersonal = { ...personal, email: currentEmail };
+      localStorage.setItem("student_personal", JSON.stringify(normalizedPersonal));
 
       const academics = ["class10", "class12", "grad", "pg"].map((level) => ({
         level,
         applicability: applicability[level],
         ...acadDetails[level]
       }));
-      localStorage.setItem("student_education", JSON.stringify({ ...education, academics }));
+      const eduObj = { ...education, academics };
+      localStorage.setItem("student_education", JSON.stringify(eduObj));
       localStorage.setItem("student_applicability", JSON.stringify(applicability));
 
-      if (personal.email) {
-        const usersDb = JSON.parse(localStorage.getItem("users_db") || "{}");
-        usersDb[personal.email] = {
-          ...(usersDb[personal.email] || {}),
-          personal: JSON.stringify(personal),
-          education: JSON.stringify({ ...education, academics }),
-          documents: localStorage.getItem("student_documents"),
-          applied: localStorage.getItem("student_applied_scholarships"),
-          role: "STUDENT",
-          status: usersDb[personal.email]?.status || "ACTIVE"
-        };
-        localStorage.setItem("users_db", JSON.stringify(usersDb));
+      // Sync uploaded documents to users_db_docs under normalizedEmail before submitting
+      if (currentEmail) {
+        await syncAllActiveStudentDocsToArchive(currentEmail);
       }
 
-      setTimeout(() => {
-        const applied = JSON.parse(localStorage.getItem("student_applied_scholarships") || "[]");
-        if (!applied.includes(selectedSch.id)) {
-          applied.push(selectedSch.id);
-          localStorage.setItem("student_applied_scholarships", JSON.stringify(applied));
-          setAppliedScholarships(applied);
-        }
+      const applied = JSON.parse(localStorage.getItem("student_applied_scholarships") || "[]");
+      if (!applied.includes(selectedSch.id)) {
+        applied.push(selectedSch.id);
+        localStorage.setItem("student_applied_scholarships", JSON.stringify(applied));
+        setAppliedScholarships(applied);
+      }
 
-        const globalApps = JSON.parse(localStorage.getItem("global_applications") || "[]");
-        const appId = "APP-" + Math.floor(Math.random() * 1000000);
-        const currentEmail = personal.email || "";
-        const filteredApps = globalApps.filter(
-          (app) =>
-            !(
-              app.scholarship_id === selectedSch.id &&
-              (app.student_email === currentEmail || app.personal_data?.email === currentEmail)
-            )
-        );
+      if (currentEmail) {
+        syncStudentSessionToUsersDb({
+          email: currentEmail,
+          personal: normalizedPersonal,
+          education: eduObj,
+          documents: uploadedFiles,
+          applied,
+          applicability,
+        });
+      }
 
-        const newApp = {
-          id: appId,
-          scholarship_id: selectedSch.id,
-          scholarship_name: selectedSch.name,
-          scholarship_scope: selectedSch.scope,
-          student_name: personal.full_name || "Anonymous Student",
-          student_email: personal.email || "",
-          submitted_at: new Date().toISOString(),
-          status: "Pending Verification",
-          remark: "",
-          personal_data: personal,
-          education_data: { ...education, academics },
-          documents: uploadedFiles
-        };
-        filteredApps.push(newApp);
-        localStorage.setItem("global_applications", JSON.stringify(filteredApps));
+      const globalApps = JSON.parse(localStorage.getItem("global_applications") || "[]");
+      const appId = "APP-" + Math.floor(Math.random() * 1000000);
+      const filteredApps = globalApps.filter(
+        (app) =>
+          !(
+            app.scholarship_id === selectedSch.id &&
+            normalizeEmail(app.student_email || app.personal_data?.email) === currentEmail
+          )
+      );
 
-        setViewState("success");
-      }, 800);
+      const newApp = {
+        id: appId,
+        scholarship_id: selectedSch.id,
+        scholarship_name: selectedSch.name,
+        scholarship_scope: selectedSch.scope,
+        student_name: normalizedPersonal.full_name || "Anonymous Student",
+        student_email: currentEmail,
+        submitted_at: new Date().toISOString(),
+        status: "Pending Verification",
+        remark: "",
+        personal_data: normalizedPersonal,
+        education_data: eduObj,
+        documents: uploadedFiles
+      };
+      filteredApps.push(newApp);
+      localStorage.setItem("global_applications", JSON.stringify(filteredApps));
+
+      setViewState("success");
     } catch (err) {
       console.error(err);
       alert("Error submitting application.");

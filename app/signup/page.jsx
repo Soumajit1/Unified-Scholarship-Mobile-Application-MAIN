@@ -17,6 +17,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UserPlus } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
+import {
+  normalizeEmail,
+  syncStudentSessionToUsersDb,
+  syncAllActiveStudentDocsToArchive,
+} from "@/lib/docStorage";
 
 export default function Page() {
   const router = useRouter();
@@ -35,60 +40,55 @@ export default function Page() {
 
   const handleRegister = async (e) => {
     e.preventDefault();
-    const normalizedEmail = formData.email.toLowerCase().trim();
+    const normalizedEmail = normalizeEmail(formData.email);
     
-    // Save current active student to users_db before wiping
+    // Safely archive current active student to users_db and users_db_docs without wiping docs
     let activePersonal = {};
     try { activePersonal = JSON.parse(localStorage.getItem('student_personal') || '{}'); } catch(e) {}
-    
-    if (activePersonal.email) {
-       const usersDb = JSON.parse(localStorage.getItem('users_db') || '{}');
-       usersDb[activePersonal.email] = {
-          personal: localStorage.getItem('student_personal'),
-          education: localStorage.getItem('student_education'),
-          documents: localStorage.getItem('student_documents'),
-          applied: localStorage.getItem('student_applied_scholarships'),
-          role: 'STUDENT',
-          status: usersDb[activePersonal.email]?.status || 'ACTIVE'
-       };
-       localStorage.setItem('users_db', JSON.stringify(usersDb));
-       
-       try {
-          const localforage = (await import('localforage')).default;
-          const usersDbDocs = await localforage.getItem('users_db_docs') || {};
-          usersDbDocs[activePersonal.email] = {
-             photo: await localforage.getItem('student_profile_photo_data'),
-             docData: await localforage.getItem('student_documents_data')
-          };
-          await localforage.setItem('users_db_docs', usersDbDocs);
-       } catch(err) { console.error(err); }
+    if (activePersonal.email && normalizeEmail(activePersonal.email) !== normalizedEmail) {
+      syncStudentSessionToUsersDb({ email: activePersonal.email });
+      await syncAllActiveStudentDocsToArchive(activePersonal.email);
     }
 
-    // Clear out active student mock data so the new user gets a fresh profile
+    // Clear out active student session data so the new user gets a fresh profile
     localStorage.removeItem("student_personal");
     localStorage.removeItem("student_education");
     localStorage.removeItem("student_documents");
     localStorage.removeItem("student_applied_scholarships");
+    localStorage.removeItem("student_applicability");
     
     try {
-       const localforage = (await import('localforage')).default;
-       await localforage.removeItem("student_profile_photo_data");
-       await localforage.removeItem("student_documents_data");
+      const localforage = (await import('localforage')).default;
+      await localforage.removeItem("student_profile_photo_data");
+      await localforage.removeItem("student_documents_data");
     } catch(err) { console.error(err); }
 
-    // Initialize personal data with the registered full name
-    localStorage.setItem("student_personal", JSON.stringify({
+    const initialPersonal = {
       full_name: formData.fullName,
       email: normalizedEmail,
       institution: formData.institution,
       state: formData.state
-    }));
+    };
+    const initialEducation = {
+      currentCourse: formData.course || "",
+      academics: []
+    };
 
+    localStorage.setItem("student_personal", JSON.stringify(initialPersonal));
+    localStorage.setItem("student_education", JSON.stringify(initialEducation));
     localStorage.setItem("user", JSON.stringify({ ...formData, email: normalizedEmail }));
-    localStorage.setItem("role", "STUDENT"); // Registration is only for students
+    localStorage.setItem("role", "STUDENT");
     localStorage.setItem("token", "mock-jwt-token");
+
+    // Immediately register this student in users_db so they always appear in Admin Users & persist
+    syncStudentSessionToUsersDb({
+      email: normalizedEmail,
+      personal: initialPersonal,
+      education: initialEducation,
+      documents: {},
+      applied: [],
+    });
     
-    // Redirect to student profile/dashboard
     router.push("/profile");
   };
 

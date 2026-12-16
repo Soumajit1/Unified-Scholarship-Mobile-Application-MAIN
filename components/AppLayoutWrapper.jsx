@@ -10,6 +10,7 @@ import {
 import { Button } from '@/components/ui/button';
 import LiquidBackground from '@/components/LiquidBackground';
 import TranslateSwitcher from '@/components/TranslateSwitcher';
+import { syncStudentSessionToUsersDb, syncAllActiveStudentDocsToArchive } from '@/lib/docStorage';
 
 export default function AppLayoutWrapper({ children }) {
   const [role, setRole] = useState(null);
@@ -25,20 +26,12 @@ export default function AppLayoutWrapper({ children }) {
     }
   }, [pathname]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     let activePersonal = {};
     try { activePersonal = JSON.parse(localStorage.getItem('student_personal') || '{}'); } catch(e) {}
     if (activePersonal.email && role === 'STUDENT') {
-      const usersDb = JSON.parse(localStorage.getItem('users_db') || '{}');
-      usersDb[activePersonal.email] = {
-        personal: localStorage.getItem('student_personal'),
-        education: localStorage.getItem('student_education'),
-        documents: localStorage.getItem('student_documents'),
-        applied: localStorage.getItem('student_applied_scholarships'),
-        role: 'STUDENT',
-        status: usersDb[activePersonal.email]?.status || 'ACTIVE'
-      };
-      localStorage.setItem('users_db', JSON.stringify(usersDb));
+      syncStudentSessionToUsersDb({ email: activePersonal.email });
+      await syncAllActiveStudentDocsToArchive(activePersonal.email);
     }
     
     localStorage.removeItem('token');

@@ -16,17 +16,17 @@ export default function Status() {
       setTimeout(() => {
         const globalApps = JSON.parse(localStorage.getItem('global_applications') || '[]');
         const personal = JSON.parse(localStorage.getItem('student_personal') || '{}');
-        const currentEmail = personal.email || '';
+        const userObj = JSON.parse(localStorage.getItem('user') || '{}');
+        const currentEmail = (personal.email || userObj.email || '').toLowerCase().trim();
 
-        // Only show apps belonging to the currently logged-in student
-        const myApps = globalApps.filter(app =>
-          (app.personal_data?.email && app.personal_data.email === currentEmail) ||
-          app.student_email === currentEmail
-        );
+        const myApps = globalApps.filter(app => {
+          const appEmail = (app.student_email || app.personal_data?.email || '').toLowerCase().trim();
+          return Boolean(currentEmail && appEmail === currentEmail);
+        });
 
         setApplications(myApps);
         setLoading(false);
-      }, 300);
+      }, 200);
     };
     fetchApps();
   }, []);
@@ -184,8 +184,11 @@ export default function Status() {
       
       let profilePhotoDataUrl = null;
       try {
-         const localforage = (await import('localforage')).default;
-         profilePhotoDataUrl = await localforage.getItem('student_profile_photo_data');
+        const { getStudentDocumentBlob } = await import('@/lib/docStorage');
+        profilePhotoDataUrl = await getStudentDocumentBlob({
+          docKey: 'profilePhoto',
+          studentEmail: personalObj.email || app.student_email,
+        });
       } catch(e) {}
       
       let profileImg = null;
@@ -330,14 +333,14 @@ export default function Status() {
                               const docType = rejectedDocs.length > 0 ? rejectedDocs[0].doc_type : "supplementary";
                               
                               try {
-                                const localforage = (await import('localforage')).default;
-                                const email = app.student_email || app.personal_data?.email;
-                                if (email) {
-                                  const usersDbDocs = await localforage.getItem('users_db_docs') || {};
-                                  if (!usersDbDocs[email]) usersDbDocs[email] = { docData: {} };
-                                  usersDbDocs[email].docData[docType] = base64Data;
-                                  await localforage.setItem('users_db_docs', usersDbDocs);
-                                }
+                                const { saveStudentDocumentBlob, getActiveStudentEmail } = await import('@/lib/docStorage');
+                                const email = (app.student_email || app.personal_data?.email || getActiveStudentEmail()).toLowerCase().trim();
+                                await saveStudentDocumentBlob({
+                                  docKey: docType,
+                                  dataUrl: base64Data,
+                                  fileName: fileInput.files[0].name,
+                                  email,
+                                });
                               } catch(e) { console.error("Error saving doc directly to users_db_docs", e); }
                               
                               // Save to global_applications

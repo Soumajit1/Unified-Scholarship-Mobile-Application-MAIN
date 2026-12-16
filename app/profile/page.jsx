@@ -118,17 +118,29 @@ export default function Profile() {
     setApplicability(prev => ({...prev, [key]: val}));
   };
 
-  const saveDocuments = () => {
+  const saveDocuments = async () => {
     localStorage.setItem('student_documents', JSON.stringify(uploadedFiles));
     localStorage.setItem('student_applicability', JSON.stringify(applicability));
-    setTimeout(() => alert('Documents and requirements saved successfully!'), 300);
+    const { getActiveStudentEmail, syncStudentSessionToUsersDb, syncAllActiveStudentDocsToArchive } = await import('@/lib/docStorage');
+    const email = getActiveStudentEmail(personal);
+    if (email) {
+      syncStudentSessionToUsersDb({ email, documents: uploadedFiles, applicability });
+      await syncAllActiveStudentDocsToArchive(email);
+    }
+    setTimeout(() => alert('Documents and requirements saved successfully!'), 200);
   };
 
   const savePersonal = async () => {
     try {
-      // Mock saving to backend
-      localStorage.setItem('student_personal', JSON.stringify(personal));
-      setTimeout(() => alert('Personal details saved successfully!'), 300);
+      const { getActiveStudentEmail, syncStudentSessionToUsersDb, syncAllActiveStudentDocsToArchive } = await import('@/lib/docStorage');
+      const email = getActiveStudentEmail(personal);
+      const updatedPersonal = email ? { ...personal, email } : personal;
+      localStorage.setItem('student_personal', JSON.stringify(updatedPersonal));
+      if (email) {
+        syncStudentSessionToUsersDb({ email, personal: updatedPersonal });
+        await syncAllActiveStudentDocsToArchive(email);
+      }
+      setTimeout(() => alert('Personal details saved successfully!'), 200);
     } catch(e) { console.error(e); }
   };
 
@@ -139,9 +151,15 @@ export default function Profile() {
         ...acadDetails[level]
     }));
     try {
-      // Mock saving to backend
-      localStorage.setItem('student_education', JSON.stringify({ ...education, academics }));
-      setTimeout(() => alert('Education details saved successfully!'), 300);
+      const eduObj = { ...education, academics };
+      localStorage.setItem('student_education', JSON.stringify(eduObj));
+      localStorage.setItem('student_applicability', JSON.stringify(applicability));
+      const { getActiveStudentEmail, syncStudentSessionToUsersDb } = await import('@/lib/docStorage');
+      const email = getActiveStudentEmail(personal);
+      if (email) {
+        syncStudentSessionToUsersDb({ email, education: eduObj, applicability });
+      }
+      setTimeout(() => alert('Education details saved successfully!'), 200);
     } catch(e) { console.error(e); }
   };
 
@@ -153,45 +171,31 @@ export default function Profile() {
       alert("File size exceeds the 10MB limit.");
       return;
     }
-    
-    setTimeout(() => {
-      alert(`Successfully uploaded ${file.name}!`);
-      setUploadedFiles(prev => {
-        const updated = { ...prev, [stateKey]: file.name };
-        localStorage.setItem('student_documents', JSON.stringify(updated));
-        return updated;
-      });
-      
-      const reader = new FileReader();
-      reader.onloadend = async () => {
-        try {
-          const localforage = (await import('localforage')).default;
-          if (stateKey === 'profilePhoto') {
-            await localforage.setItem('student_profile_photo_data', reader.result);
-          }
-          
-          const docData = await localforage.getItem('student_documents_data') || {};
-          docData[stateKey] = reader.result;
-          await localforage.setItem('student_documents_data', docData);
-          
-          // Immediate backup to isolated user storage to guarantee availability for Admin/VO
-          const email = personal.email;
-          if (email) {
-            const usersDbDocs = await localforage.getItem('users_db_docs') || {};
-            if (!usersDbDocs[email]) usersDbDocs[email] = { docData: {} };
-            if (stateKey === 'profilePhoto') {
-              usersDbDocs[email].photo = reader.result;
-            } else {
-              usersDbDocs[email].docData[stateKey] = reader.result;
-            }
-            await localforage.setItem('users_db_docs', usersDbDocs);
-          }
-        } catch (error) {
-          console.warn("Storage quota exceeded or localforage error for document blobs. Skipping full file retention for this doc.", error);
-        }
-      };
-      reader.readAsDataURL(file);
-    }, 300);
+
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      try {
+        const { getActiveStudentEmail, saveStudentDocumentBlob, syncStudentSessionToUsersDb } = await import('@/lib/docStorage');
+        const email = getActiveStudentEmail(personal);
+        await saveStudentDocumentBlob({
+          docKey: stateKey,
+          dataUrl: reader.result,
+          fileName: file.name,
+          email,
+        });
+        setUploadedFiles(prev => {
+          const updated = { ...prev, [stateKey]: file.name };
+          localStorage.setItem('student_documents', JSON.stringify(updated));
+          if (email) syncStudentSessionToUsersDb({ email, documents: updated });
+          return updated;
+        });
+        alert(`Successfully uploaded ${file.name}!`);
+      } catch (error) {
+        console.warn("Storage quota exceeded or localforage error for document blobs.", error);
+        alert("Failed to store document locally.");
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const renderAcademicSection = (title, stateKey) => (

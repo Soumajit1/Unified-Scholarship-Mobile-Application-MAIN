@@ -17,6 +17,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import AuthLayout from "@/components/AuthLayout";
+import {
+  normalizeEmail,
+  findKeyCaseInsensitive,
+  syncStudentSessionToUsersDb,
+  syncAllActiveStudentDocsToArchive,
+} from "@/lib/docStorage";
 
 export default function Page() {
   const router = useRouter();
@@ -52,49 +58,43 @@ export default function Page() {
       }
     }
 
-    const normalizedEmail = email.toLowerCase().trim();
+    const normalizedEmail = normalizeEmail(email);
 
     if (role === "STUDENT") {
       let activePersonal = {};
       try { activePersonal = JSON.parse(localStorage.getItem('student_personal') || '{}'); } catch(e) {}
       
-      if (activePersonal.email !== normalizedEmail) {
+      if (normalizeEmail(activePersonal.email) !== normalizedEmail) {
         if (activePersonal.email) {
-          const usersDb = JSON.parse(localStorage.getItem('users_db') || '{}');
-          usersDb[activePersonal.email] = {
-            personal: localStorage.getItem('student_personal'),
-            education: localStorage.getItem('student_education'),
-            documents: localStorage.getItem('student_documents'),
-            applied: localStorage.getItem('student_applied_scholarships'),
-            role: 'STUDENT',
-            status: usersDb[activePersonal.email]?.status || 'ACTIVE'
-          };
-          localStorage.setItem('users_db', JSON.stringify(usersDb));
-          
-          try {
-             const localforage = (await import('localforage')).default;
-             const usersDbDocs = await localforage.getItem('users_db_docs') || {};
-             usersDbDocs[activePersonal.email] = {
-                photo: await localforage.getItem('student_profile_photo_data'),
-                docData: await localforage.getItem('student_documents_data')
-             };
-             await localforage.setItem('users_db_docs', usersDbDocs);
-          } catch(err) { console.error(err); }
+          syncStudentSessionToUsersDb({ email: activePersonal.email });
+          await syncAllActiveStudentDocsToArchive(activePersonal.email);
         }
         
         const usersDb = JSON.parse(localStorage.getItem('users_db') || '{}');
-        const nextUser = usersDb[normalizedEmail];
+        const matchedKey = findKeyCaseInsensitive(usersDb, normalizedEmail);
+        const nextUser = matchedKey ? usersDb[matchedKey] : null;
         
         if (nextUser) {
-          if(nextUser.personal) localStorage.setItem('student_personal', nextUser.personal); else localStorage.removeItem('student_personal');
+          if(nextUser.personal) localStorage.setItem('student_personal', nextUser.personal); else localStorage.setItem('student_personal', JSON.stringify({ email: normalizedEmail }));
           if(nextUser.education) localStorage.setItem('student_education', nextUser.education); else localStorage.removeItem('student_education');
           if(nextUser.documents) localStorage.setItem('student_documents', nextUser.documents); else localStorage.removeItem('student_documents');
-          if(nextUser.applied) localStorage.setItem('student_applied_scholarships', nextUser.applied); else localStorage.removeItem('student_applied_scholarships');
+          if(nextUser.applicability) localStorage.setItem('student_applicability', nextUser.applicability); else localStorage.removeItem('student_applicability');
+
+          // Rebuild applied scholarship IDs from global_applications as safety net
+          const globalApps = JSON.parse(localStorage.getItem('global_applications') || '[]');
+          const appIdsFromGlobal = globalApps
+            .filter((a) => normalizeEmail(a.student_email || a.personal_data?.email) === normalizedEmail)
+            .map((a) => a.scholarship_id)
+            .filter(Boolean);
+          const storedApplied = nextUser.applied ? JSON.parse(nextUser.applied) : [];
+          const mergedApplied = Array.from(new Set([...storedApplied, ...appIdsFromGlobal]));
+          localStorage.setItem('student_applied_scholarships', JSON.stringify(mergedApplied));
           
           try {
              const localforage = (await import('localforage')).default;
              const usersDbDocs = await localforage.getItem('users_db_docs') || {};
-             const nextDocs = usersDbDocs[normalizedEmail];
+             const docKey = findKeyCaseInsensitive(usersDbDocs, normalizedEmail);
+             const nextDocs = docKey ? usersDbDocs[docKey] : null;
              if(nextDocs?.photo) await localforage.setItem('student_profile_photo_data', nextDocs.photo); else await localforage.removeItem('student_profile_photo_data');
              if(nextDocs?.docData) await localforage.setItem('student_documents_data', nextDocs.docData); else await localforage.removeItem('student_documents_data');
           } catch(err) { console.error(err); }
@@ -103,12 +103,15 @@ export default function Page() {
           localStorage.removeItem("student_education");
           localStorage.removeItem("student_documents");
           localStorage.removeItem("student_applied_scholarships");
+          localStorage.removeItem("student_applicability");
           try {
              const localforage = (await import('localforage')).default;
              await localforage.removeItem("student_profile_photo_data");
              await localforage.removeItem("student_documents_data");
           } catch(err) { console.error(err); }
-          localStorage.setItem("student_personal", JSON.stringify({ email: normalizedEmail }));
+          const freshPersonal = { email: normalizedEmail };
+          localStorage.setItem("student_personal", JSON.stringify(freshPersonal));
+          syncStudentSessionToUsersDb({ email: normalizedEmail, personal: freshPersonal, applied: [] });
         }
       }
       localStorage.setItem("user", JSON.stringify({ email: normalizedEmail }));

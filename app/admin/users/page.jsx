@@ -14,35 +14,54 @@ export default function UserManagementPage() {
   const fetchUsers = () => {
     try {
       const db = JSON.parse(localStorage.getItem('users_db') || '{}');
-      
-      // Build user list from stored users_db
-      const userList = Object.keys(db).map(key => {
+      const globalApps = JSON.parse(localStorage.getItem('global_applications') || '[]');
+      const userMap = {};
+
+      Object.keys(db).forEach((key) => {
+        const norm = key.toLowerCase().trim();
         const entry = db[key];
-        // Determine role: VOs and admins have explicit role field; students may have profile data
-        let role = entry.role || 'STUDENT';
-        return {
+        let parsedPersonal = {};
+        try { parsedPersonal = typeof entry.personal === 'string' ? JSON.parse(entry.personal) : (entry.personal || {}); } catch {}
+        userMap[norm] = {
           id: key,
-          username: key,
-          role,
-          status: entry.status || 'ACTIVE'
+          username: norm,
+          fullName: parsedPersonal.full_name || '',
+          role: entry.role || 'STUDENT',
+          status: entry.status || 'ACTIVE',
         };
+      });
+
+      // Also include any student found in global_applications so approved/submitted students never vanish
+      globalApps.forEach((app) => {
+        const norm = (app.student_email || app.personal_data?.email || '').toLowerCase().trim();
+        if (norm && !userMap[norm]) {
+          userMap[norm] = {
+            id: norm,
+            username: norm,
+            fullName: app.student_name || app.personal_data?.full_name || '',
+            role: 'STUDENT',
+            status: 'ACTIVE',
+          };
+        }
       });
 
       // Also include the currently active student if not already in list
       try {
         const activePersonal = JSON.parse(localStorage.getItem('student_personal') || '{}');
         const activeRole = localStorage.getItem('role') || 'STUDENT';
-        if (activePersonal.email && !db[activePersonal.email] && activeRole === 'STUDENT') {
-          userList.push({
-            id: activePersonal.email,
-            username: activePersonal.email,
+        const normActive = (activePersonal.email || '').toLowerCase().trim();
+        if (normActive && !userMap[normActive] && activeRole === 'STUDENT') {
+          userMap[normActive] = {
+            id: normActive,
+            username: normActive,
+            fullName: activePersonal.full_name || '',
             role: 'STUDENT',
-            status: 'ACTIVE'
-          });
+            status: 'ACTIVE',
+          };
         }
       } catch(e) {}
 
-      setUsers(userList);
+      setUsers(Object.values(userMap));
     } catch(err) {
       console.error(err);
     } finally {
