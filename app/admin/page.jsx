@@ -4,6 +4,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend
 } from "recharts";
+import { getScholarshipNumericAmount } from "@/lib/scholarships";
 
 const STATUS_COLORS = { 'Approved & Disbursed': '#22c55e', 'Verified': '#22c55e', 'Pending Verification': '#f97316', 'Flagged': '#eab308', 'Rejected': '#ef4444' };
 
@@ -21,19 +22,13 @@ export default function AdminDashboard() {
       let approved = 0, flagged = 0, rejected = 0, pending = 0, totalPaid = 0;
       const stateMap = {}, genderMap = {}, casteMap = {}, schMap = {};
 
-      const SCHOLARSHIP_AMOUNTS = {
-        'Pre-Matric Scholarship for ST Students': 3000,
-        'Post-Matric Scholarship for ST Students': 10000,
-        'National Fellowship for Higher Education of ST Students': 400000
-      };
-
       globalApps.forEach(app => {
         const st = app.status || '';
         const schName = app.scholarship_name || '';
         
         if (st === 'Approved & Disbursed') { 
           approved++; 
-          totalPaid += (SCHOLARSHIP_AMOUNTS[schName] || 50000); 
+          totalPaid += getScholarshipNumericAmount(app.scholarship_id || schName); 
         }
         else if (st === 'Verified') approved++;
         else if (st === 'Rejected') rejected++;

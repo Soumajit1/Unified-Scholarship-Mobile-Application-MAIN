@@ -39,6 +39,83 @@
 }
 
 body {
-  background: #faf7f5;
+  background: linear-gradient(135deg, #fffaf5 0%, #fff4eb 45%, #fef2f2 100%);
   min-height: 100vh;
+}
+
+/* Liquid Glass Animations & Surface Utilities */
+@keyframes liquidFloat1 {
+  0%, 100% { transform: translate(0px, 0px) scale(1) rotate(0deg); }
+  33% { transform: translate(35px, -25px) scale(1.08) rotate(8deg); }
+  66% { transform: translate(-25px, 20px) scale(0.95) rotate(-6deg); }
+}
+
+@keyframes liquidFloat2 {
+  0%, 100% { transform: translate(0px, 0px) scale(1) rotate(0deg); }
+  33% { transform: translate(-40px, 30px) scale(1.1) rotate(-10deg); }
+  66% { transform: translate(25px, -20px) scale(0.92) rotate(6deg); }
+}
+
+@keyframes liquidFloat3 {
+  0%, 100% { transform: translate(0px, 0px) scale(1); }
+  50% { transform: translate(25px, 35px) scale(1.12); }
+}
+
+@keyframes shimmerSweep {
+  0% { transform: translateX(-120%) skewX(-18deg); }
+  100% { transform: translateX(220%) skewX(-18deg); }
+}
+
+.animate-liquid-1 {
+  animation: liquidFloat1 14s ease-in-out infinite;
+}
+
+.animate-liquid-2 {
+  animation: liquidFloat2 18s ease-in-out infinite;
+}
+
+.animate-liquid-3 {
+  animation: liquidFloat3 22s ease-in-out infinite;
+}
+
+.liquid-glass {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    0 10px 35px -8px rgba(234, 88, 12, 0.12),
+    inset 0 1px 1px rgba(255, 255, 255, 0.85);
+}
+
+.liquid-glass-dark {
+  background: linear-gradient(135deg, rgba(234, 88, 12, 0.92), rgba(220, 38, 38, 0.9));
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow:
+    0 14px 40px -10px rgba(220, 38, 38, 0.35),
+    inset 0 1px 1px rgba(255, 255, 255, 0.35);
+}
+
+.liquid-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.liquid-shimmer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.32), transparent);
+  transform: translateX(-120%) skewX(-18deg);
+  transition: none;
+  pointer-events: none;
+}
+
+.liquid-shimmer:hover::after {
+  animation: shimmerSweep 0.85s ease-out;
 }

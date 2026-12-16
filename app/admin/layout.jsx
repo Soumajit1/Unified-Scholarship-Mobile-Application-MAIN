@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { LayoutDashboard, Users, UserPlus, CheckSquare, LogOut, Languages } from "lucide-react";
+import LiquidBackground from "@/components/LiquidBackground";
 
 export default function AdminLayout({ children }) {
   const router = useRouter();
@@ -53,7 +54,8 @@ export default function AdminLayout({ children }) {
   ];
 
   return (
-    <div className="flex h-screen bg-gray-50 overflow-hidden relative">
+    <div className="flex h-screen overflow-hidden relative">
+      <LiquidBackground />
       <style dangerouslySetInnerHTML={{ __html: `
         .goog-te-gadget { font-size: 0px !important; color: transparent !important; }
         .goog-te-gadget img { display: none !important; }
@@ -69,8 +71,8 @@ export default function AdminLayout({ children }) {
 
       {/* Responsive Google Translate */}
       {isMounted && (
-        <div className="fixed top-2 right-2 lg:top-4 lg:right-4 z-[60] flex items-center gap-1 lg:gap-2 bg-white px-2 py-1 lg:px-3 lg:py-1.5 rounded-lg shadow-sm border border-gray-200 transform scale-75 lg:scale-100 origin-right">
-          <Languages className="h-4 w-4 lg:h-5 lg:w-5 text-gray-600 hidden sm:block" />
+        <div className="fixed top-2 right-2 lg:top-4 lg:right-4 z-[60] flex items-center gap-1 lg:gap-2 liquid-glass px-2 py-1 lg:px-3 lg:py-1.5 rounded-xl transform scale-75 lg:scale-100 origin-right">
+          <Languages className="h-4 w-4 lg:h-5 lg:w-5 text-orange-600 hidden sm:block" />
           <div id="google_translate_element_admin"></div>
         </div>
       )}
@@ -78,15 +80,15 @@ export default function AdminLayout({ children }) {
       {/* Mobile Sidebar Overlay */}
       {sidebarOpen && (
         <div 
-          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       {/* Desktop Persistent Sidebar & Mobile Menu Sidebar */}
-      <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-gradient-to-b from-orange-500 to-orange-600 text-white transform transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="relative flex flex-col items-center justify-center p-6 border-b border-orange-400 gap-3">
-          <button onClick={() => setSidebarOpen(false)} className="absolute top-2 right-2 lg:hidden text-white hover:bg-orange-700 p-1 rounded">
+      <aside className={`fixed inset-y-0 left-0 z-50 w-64 liquid-glass-dark text-white transform transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        <div className="relative flex flex-col items-center justify-center p-6 border-b border-white/20 gap-3">
+          <button onClick={() => setSidebarOpen(false)} className="absolute top-2 right-2 lg:hidden text-white hover:bg-white/20 p-1 rounded">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
           </button>
           <img src="/assets/emblem.svg" alt="Ashok Stambha" className="h-16 w-auto brightness-0 invert" />
@@ -94,7 +96,7 @@ export default function AdminLayout({ children }) {
         </div>
 
         <div className="p-4 flex flex-col gap-2 flex-1 overflow-y-auto">
-          <div className="mb-2 px-4 py-2 bg-orange-700/50 rounded-lg text-sm font-semibold uppercase tracking-wider">
+          <div className="mb-2 px-4 py-2 bg-black/15 border border-white/15 rounded-xl text-sm font-semibold uppercase tracking-wider">
             System Admin
           </div>
           {menuItems.map((item) => {
@@ -104,10 +106,11 @@ export default function AdminLayout({ children }) {
               <Link
                 key={item.name}
                 href={item.path}
-                className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors text-sm font-medium ${
+                onClick={() => setSidebarOpen(false)}
+                className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all text-sm font-medium ${
                   isActive
-                    ? "bg-orange-700 text-white shadow-md"
-                    : "hover:bg-orange-500 text-white/90"
+                    ? "bg-white/25 text-white shadow-inner backdrop-blur-md"
+                    : "hover:bg-white/15 text-white/90"
                 }`}
               >
                 <Icon className="w-5 h-5 shrink-0" />
@@ -117,10 +120,10 @@ export default function AdminLayout({ children }) {
           })}
         </div>
 
-        <div className="p-4 border-t border-orange-400">
+        <div className="p-4 border-t border-white/20 bg-black/10">
           <button
             onClick={handleLogout}
-            className="flex items-center gap-3 px-4 py-3 w-full rounded-lg hover:bg-orange-700 transition-colors text-left text-sm"
+            className="flex items-center gap-3 px-4 py-3 w-full rounded-xl hover:bg-white/20 transition-colors text-left text-sm"
           >
             <LogOut className="h-5 w-5" /> Logout
           </button>
@@ -128,20 +131,20 @@ export default function AdminLayout({ children }) {
       </aside>
 
       {/* Main content */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative z-10">
         
         {/* Mobile App Header */}
-        <header className="lg:hidden bg-white border-b shadow-sm p-3 flex items-center justify-between shrink-0 sticky top-0 z-30">
-          <div className="w-10"></div> {/* Spacer */}
+        <header className="lg:hidden liquid-glass border-b border-white/60 p-3 flex items-center justify-between shrink-0 sticky top-0 z-30">
+          <div className="w-10"></div>
           <div className="flex items-center gap-2">
             <img src="/assets/emblem.svg" alt="Emblem" className="h-8 w-auto" />
-            <h1 className="text-base font-bold text-orange-600 truncate">Admin Portal</h1>
+            <h1 className="text-base font-bold bg-gradient-to-r from-orange-600 to-red-600 bg-clip-text text-transparent truncate">Admin Portal</h1>
           </div>
-          <div className="w-10"></div> {/* Spacer */}
+          <div className="w-10"></div>
         </header>
 
         {/* Desktop Header */}
-        <header className="hidden lg:flex bg-white border-b px-8 py-4 items-center justify-between shadow-sm shrink-0">
+        <header className="hidden lg:flex liquid-glass border-b border-white/60 px-8 py-4 items-center justify-between shrink-0">
           <h1 className="text-xl font-semibold text-gray-800">
             {menuItems.find(item => pathname === item.path || (item.path !== '/admin' && pathname.startsWith(item.path)))?.name || "Overview"}
           </h1>
@@ -152,20 +155,20 @@ export default function AdminLayout({ children }) {
         </main>
 
         {/* App-like Bottom Navigation (Mobile Only) */}
-        <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-[0_-10px_20px_-10px_rgba(0,0,0,0.1)] z-40 pb-safe">
+        <nav className="lg:hidden fixed bottom-2 left-2 right-2 liquid-glass rounded-2xl z-40 pb-safe">
           <div className="flex items-center justify-around h-16">
             {menuItems.map((item) => {
               const Icon = item.icon;
               const isActive = pathname === item.path || (item.path !== '/admin' && pathname.startsWith(item.path));
               return (
-                <Link key={item.name} href={item.path} className={`flex flex-col items-center gap-1 ${isActive ? 'text-orange-600' : 'text-gray-500'}`}>
-                  <Icon className="h-6 w-6" />
+                <Link key={item.name} href={item.path} className={`flex flex-col items-center gap-1 ${isActive ? 'text-orange-600 font-bold' : 'text-gray-500'}`}>
+                  <Icon className="h-5 w-5" />
                   <span className="text-[10px] font-semibold">{item.name}</span>
                 </Link>
               );
             })}
             <button onClick={() => setSidebarOpen(true)} className="flex flex-col items-center gap-1 text-gray-500">
-              <svg className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+              <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
               <span className="text-[10px] font-semibold">Menu</span>
             </button>
           </div>
