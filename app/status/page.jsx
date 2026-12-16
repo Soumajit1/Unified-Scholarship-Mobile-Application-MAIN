@@ -40,14 +40,20 @@ export default function Status() {
 
     autoTable(doc, {
       startY: startY + 32,
-      head: [["Personal Information", ""]],
+      head: [["Personal & Bank Information", ""]],
       body: [
         ["Full Name", profileData.personal?.full_name || "N/A"],
+        ["Father's Name", profileData.personal?.father_name || "N/A"],
         ["DOB", profileData.personal?.dob || "N/A"],
-        ["Aadhar No", profileData.personal?.aadhar_no || "N/A"],
+        ["Gender", profileData.personal?.gender || "N/A"],
+        ["Mobile", profileData.personal?.mobile || "N/A"],
+        ["Aadhaar No", profileData.personal?.aadhar_no || "N/A"],
         ["Category", profileData.personal?.caste || "N/A"],
+        ["Annual Income", profileData.personal?.family_income ? `Rs. ${profileData.personal.family_income}` : "N/A"],
         ["Institution", profileData.personal?.institution || "N/A"],
-        ["State", profileData.personal?.state || "N/A"],
+        ["State / District", [profileData.personal?.state, profileData.personal?.district].filter(Boolean).join(", ") || "N/A"],
+        ["Bank / Account", [profileData.personal?.bank_name, profileData.personal?.account_no].filter(Boolean).join(" - ") || "N/A"],
+        ["IFSC Code", profileData.personal?.ifsc_code || "N/A"],
       ],
       theme: "grid",
       headStyles: { fillColor: [41, 128, 185] },
@@ -55,18 +61,36 @@ export default function Status() {
 
     let finalY = doc.lastAutoTable?.finalY || startY + 32;
 
-    const eduBody = (profileData.education?.academics || []).map((ed) => [
-      ed.level,
-      ed.institution_name || ed.board_university || "N/A",
-      ed.percentage || "N/A",
-      ed.passing_year || "N/A",
-    ]);
+    const eduRows = [];
+    if (profileData.education?.currentCourse || profileData.education?.prevPercentage) {
+      eduRows.push([
+        "Current Course",
+        [profileData.education.currentCourse, profileData.education.currentYear].filter(Boolean).join(" - ") || "N/A",
+        profileData.education.prevPercentage ? `${String(profileData.education.prevPercentage).replace(/%$/, '')}%` : "N/A",
+        profileData.education.currentAcademicYear || "N/A",
+      ]);
+    }
 
-    if (eduBody.length > 0) {
+    (profileData.education?.academics || []).forEach((ed) => {
+      const boardSchool = [ed.board, ed.school].filter(Boolean).join(" - ") || ed.institution_name || ed.board_university;
+      const pct = ed.perc || ed.percentage;
+      const yr = ed.year || ed.passing_year;
+      const hasValues = Boolean(boardSchool || pct || yr);
+      if (ed.applicability !== "Not Applicable" || hasValues) {
+        eduRows.push([
+          ed.level,
+          boardSchool || "N/A",
+          pct ? `${String(pct).replace(/%$/, '')}%` : "N/A",
+          yr || "N/A",
+        ]);
+      }
+    });
+
+    if (eduRows.length > 0) {
       autoTable(doc, {
         startY: finalY + 10,
         head: [["Education Level", "Board/Institution", "Percentage", "Year"]],
-        body: eduBody,
+        body: eduRows,
         theme: "grid",
         headStyles: { fillColor: [41, 128, 185] },
       });
@@ -84,7 +108,7 @@ export default function Status() {
       });
     }
 
-    doc.save(`Application_${app.application_id}.pdf`);
+    doc.save(`Application_${app.id || app.application_id || "Form"}.pdf`);
   };
 
   const handleDownloadPdf = async (app) => {
@@ -95,11 +119,32 @@ export default function Status() {
       const savedPersonal = localStorage.getItem("student_personal");
       const savedEducation = localStorage.getItem("student_education");
       const savedDocs = localStorage.getItem("student_documents");
-      
+
+      const personalObj =
+        app.personal_data && Object.keys(app.personal_data).length > 0
+          ? app.personal_data
+          : savedPersonal
+          ? JSON.parse(savedPersonal)
+          : {};
+
+      const educationObj =
+        app.education_data && Object.keys(app.education_data).length > 0
+          ? app.education_data
+          : savedEducation
+          ? JSON.parse(savedEducation)
+          : {};
+
+      const docsObj =
+        app.documents && Object.keys(app.documents).length > 0
+          ? app.documents
+          : savedDocs
+          ? JSON.parse(savedDocs)
+          : {};
+
       const profileData = {
-        personal: savedPersonal ? JSON.parse(savedPersonal) : {},
-        education: savedEducation ? JSON.parse(savedEducation) : {},
-        documents: savedDocs ? Object.keys(JSON.parse(savedDocs)).map(k => ({ doc_type: k, status: "UPLOADED" })) : []
+        personal: personalObj,
+        education: educationObj,
+        documents: Object.keys(docsObj).map((k) => ({ doc_type: k, status: "UPLOADED" })),
       };
 
       const doc = new jsPDF();

@@ -277,6 +277,21 @@ export default function Apply() {
         ...acadDetails[level]
       }));
       localStorage.setItem("student_education", JSON.stringify({ ...education, academics }));
+      localStorage.setItem("student_applicability", JSON.stringify(applicability));
+
+      if (personal.email) {
+        const usersDb = JSON.parse(localStorage.getItem("users_db") || "{}");
+        usersDb[personal.email] = {
+          ...(usersDb[personal.email] || {}),
+          personal: JSON.stringify(personal),
+          education: JSON.stringify({ ...education, academics }),
+          documents: localStorage.getItem("student_documents"),
+          applied: localStorage.getItem("student_applied_scholarships"),
+          role: "STUDENT",
+          status: usersDb[personal.email]?.status || "ACTIVE"
+        };
+        localStorage.setItem("users_db", JSON.stringify(usersDb));
+      }
 
       setTimeout(() => {
         const applied = JSON.parse(localStorage.getItem("student_applied_scholarships") || "[]");
