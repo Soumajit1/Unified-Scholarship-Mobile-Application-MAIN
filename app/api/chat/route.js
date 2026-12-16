@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { SCHOLARSHIPS_DATA } from '@/lib/scholarships';
 
+export const maxDuration = 30;
+
 export async function POST(request) {
   try {
     const { message, history = [], language = 'English', studentContext = {} } = await request.json();

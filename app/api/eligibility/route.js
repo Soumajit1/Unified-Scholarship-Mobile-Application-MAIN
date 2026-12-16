@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { evaluateEligibility } from '@/lib/scholarships';
 
+export const maxDuration = 30;
+
 async function fetchGeminiAdvisory(profile, eligibleCentral, eligibleState, scope) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey === 'YOUR_GEMINI_API_KEY') return null;
