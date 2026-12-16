@@ -2,10 +2,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  ShieldCheck, Sparkles, CheckCircle2, XCircle, AlertTriangle,
-  Wand2, ExternalLink, ArrowRight, FileCheck2, Banknote, Building2, Filter
-} from "lucide-react";
+import { ExternalLink, ArrowRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,12 +47,11 @@ export default function CheckEligibilityPage() {
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState(null);
-  const [statusFilter, setStatusFilter] = useState("eligible_first"); // 'all' | 'eligible' | 'eligible_first'
-  const [centralTypeFilter, setCentralTypeFilter] = useState("all"); // 'all' | 'Merit-Based' | 'Welfare-Based'
+  const [statusFilter, setStatusFilter] = useState("eligible_first");
+  const [centralTypeFilter, setCentralTypeFilter] = useState("all");
   const [autoFilledNote, setAutoFilledNote] = useState("");
 
   useEffect(() => {
-    // Auto-detect if user has profile saved so they can fill in 1 click
     const savedPersonal = localStorage.getItem("student_personal");
     const savedEducation = localStorage.getItem("student_education");
     if (savedPersonal || savedEducation) {
@@ -71,7 +67,6 @@ export default function CheckEligibilityPage() {
       const pctRaw = e.prevPercentage || "";
       const pctNum = parseFloat(String(pctRaw).replace(/[^0-9.]/g, "")) || "";
 
-      // Infer academic level from currentCourse / currentYear
       const courseStr = `${e.currentCourse || ""} ${e.currentYear || ""}`.toLowerCase();
       let inferredLevel = "";
       if (courseStr.includes("phd") || courseStr.includes("mphil")) inferredLevel = "MPHIL_PHD";
@@ -95,7 +90,7 @@ export default function CheckEligibilityPage() {
       }));
 
       if (!silent) {
-        setAutoFilledNote("Profile details auto-fetched from Update Account!");
+        setAutoFilledNote("Profile details auto-filled.");
         setTimeout(() => setAutoFilledNote(""), 3500);
       }
     } catch {
@@ -133,7 +128,6 @@ export default function CheckEligibilityPage() {
       const data = await res.json();
       if (data.success) {
         setResults(data);
-        // Automatically switch scope to State if user selected West Bengal and wants quick clarity, or keep their choice
       } else {
         alert(data.error || "Unable to evaluate eligibility.");
       }
@@ -170,7 +164,7 @@ export default function CheckEligibilityPage() {
         centralCount={results ? results.summary.centralEligibleCount : 21}
         stateCount={results ? results.summary.stateEligibleCount : 7}
         title="Check My Eligibility"
-        subtitle="Enter your mandatory academic, income, and category details below to discover all eligible Central (NSP) and West Bengal State scholarships powered by AI pre-screening."
+        subtitle="Fill in the mandatory details below to view Central (NSP) and West Bengal State scholarships you qualify for."
       />
 
       {/* Mandatory Profile Intake Form */}
@@ -178,21 +172,16 @@ export default function CheckEligibilityPage() {
         <div className="h-1.5 w-full bg-gradient-to-r from-red-600 via-orange-500 to-amber-400" />
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <Badge className="bg-red-100 text-red-700 hover:bg-red-100 border border-red-200">
-                * Mandatory Details Required
-              </Badge>
+            <CardTitle className="text-xl md:text-2xl text-gray-900">
+              Student Eligibility Details
+            </CardTitle>
+            <CardDescription className="mt-1">
+              Fields marked with <span className="text-red-600 font-bold">*</span> are mandatory.
               {autoFilledNote && (
-                <span className="text-xs font-semibold text-green-700 bg-green-100 px-2.5 py-1 rounded-full">
+                <span className="ml-2 text-xs font-semibold text-green-700 bg-green-100 px-2 py-0.5 rounded">
                   {autoFilledNote}
                 </span>
               )}
-            </div>
-            <CardTitle className="text-xl md:text-2xl text-gray-900">
-              Student Eligibility Profile
-            </CardTitle>
-            <CardDescription>
-              Fields marked with <span className="text-red-600 font-bold">*</span> are mandatory to compute your scholarship eligibility.
             </CardDescription>
           </div>
           <Button
@@ -201,14 +190,12 @@ export default function CheckEligibilityPage() {
             onClick={() => applyProfileAutoFill(false)}
             className="liquid-shimmer border-orange-300 text-orange-700 hover:bg-orange-50 shrink-0"
           >
-            <Wand2 className="h-4 w-4 mr-2" />
             Auto-Fill from Profile
           </Button>
         </CardHeader>
 
         <CardContent>
           <form onSubmit={handleCheckEligibility} className="space-y-6">
-            {/* Mandatory Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {/* 1. Domicile State */}
               <div className="space-y-1.5">
@@ -352,7 +339,7 @@ export default function CheckEligibilityPage() {
                 </select>
               </div>
 
-              {/* 8. Age (for Kanyashree / Youth schemes) */}
+              {/* 8. Age */}
               <div className="space-y-1.5">
                 <Label className="font-semibold text-gray-800">Age (Years)</Label>
                 <Input
@@ -369,7 +356,7 @@ export default function CheckEligibilityPage() {
             {/* Special Eligibility Flags */}
             <div className="p-4 rounded-2xl bg-orange-50/60 border border-orange-100 space-y-3">
               <p className="text-xs font-bold uppercase tracking-wider text-orange-800">
-                Special Conditions (Optional — Unlocks Targeted Schemes)
+                Additional Criteria (Optional)
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -439,17 +426,9 @@ export default function CheckEligibilityPage() {
               disabled={loading}
               className="w-full liquid-shimmer bg-gradient-to-r from-red-600 to-orange-500 hover:shadow-xl hover:shadow-orange-500/30 text-white font-bold py-6 text-base md:text-lg rounded-2xl transition-all"
             >
-              {loading ? (
-                <span className="flex items-center gap-2 animate-pulse">
-                  <Sparkles className="h-5 w-5 animate-spin" />
-                  Analyzing Central &amp; West Bengal Eligibility with AI...
-                </span>
-              ) : (
-                <span className="flex items-center gap-2">
-                  <ShieldCheck className="h-5 w-5" />
-                  Check My Eligibility ({scope === "central" ? "Central Level" : "West Bengal State"})
-                </span>
-              )}
+              {loading
+                ? "Checking Eligibility..."
+                : `Check My Eligibility (${scope === "central" ? "Central Level" : "West Bengal State"})`}
             </Button>
           </form>
         </CardContent>
@@ -463,19 +442,16 @@ export default function CheckEligibilityPage() {
             animate={{ opacity: 1, y: 0 }}
             className="space-y-6"
           >
-            {/* AI Insights & Pre-Submission Checker Banner */}
+            {/* Advisory & Pre-Submission Checker */}
             {results.aiInsights && (
               <Card className="border border-orange-200/80 overflow-hidden">
-                <div className="bg-gradient-to-r from-orange-600 via-red-600 to-amber-500 p-4 text-white flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 font-bold text-base md:text-lg">
-                    <Sparkles className="h-5 w-5" />
-                    Smart Pre-Screening &amp; AI Eligibility Strategy
-                  </div>
-                  <Badge className="bg-white/20 text-white border border-white/30 hover:bg-white/25">
-                    {results.aiInsights.source === "gemini-live"
-                      ? "Powered by Gemini AI"
-                      : "Verified Rule Engine"}
-                  </Badge>
+                <div className="bg-gradient-to-r from-orange-600 via-red-600 to-amber-500 px-5 py-3.5 text-white flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-base md:text-lg">
+                    Eligibility Recommendation &amp; Pre-Submission Checks
+                  </span>
+                  <span className="text-xs font-semibold bg-white/20 px-2.5 py-1 rounded-full">
+                    {results.aiInsights.source === "gemini-live" ? "Gemini AI" : "Rule Engine"}
+                  </span>
                 </div>
                 <CardContent className="p-5 space-y-4">
                   <div className="grid md:grid-cols-2 gap-4">
@@ -486,7 +462,7 @@ export default function CheckEligibilityPage() {
                       </p>
                     </div>
                     <div className="p-4 rounded-xl bg-amber-50/80 border border-amber-200">
-                      <h4 className="font-bold text-amber-900 text-sm mb-1">Central vs State Overlap Rule</h4>
+                      <h4 className="font-bold text-amber-900 text-sm mb-1">Central vs State Rule</h4>
                       <p className="text-sm text-amber-800 leading-relaxed">
                         {results.aiInsights.overlap_advice}
                       </p>
@@ -495,15 +471,13 @@ export default function CheckEligibilityPage() {
 
                   {results.aiInsights.rejection_checks && (
                     <div className="p-4 rounded-xl bg-white/70 border border-gray-200">
-                      <h4 className="font-bold text-gray-900 text-sm mb-2 flex items-center gap-2">
-                        <FileCheck2 className="h-4 w-4 text-orange-600" />
-                        Pre-Submission Rejection Prevention Checks
+                      <h4 className="font-bold text-gray-900 text-sm mb-2">
+                        Pre-Submission Checklist
                       </h4>
                       <ul className="grid md:grid-cols-3 gap-3 text-xs text-gray-700">
                         {results.aiInsights.rejection_checks.map((chk, i) => (
-                          <li key={i} className="flex items-start gap-2 bg-orange-50/60 p-2.5 rounded-lg">
-                            <CheckCircle2 className="h-4 w-4 text-orange-600 shrink-0 mt-0.5" />
-                            <span>{chk}</span>
+                          <li key={i} className="bg-orange-50/60 p-2.5 rounded-lg">
+                            • {chk}
                           </li>
                         ))}
                       </ul>
@@ -516,9 +490,7 @@ export default function CheckEligibilityPage() {
             {/* Filter Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl liquid-glass">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-bold uppercase text-gray-500 flex items-center gap-1 mr-1">
-                  <Filter className="h-3.5 w-3.5" /> Filter:
-                </span>
+                <span className="text-xs font-bold uppercase text-gray-500 mr-1">Filter:</span>
                 <button
                   onClick={() => setStatusFilter("eligible_first")}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
@@ -592,21 +564,10 @@ export default function CheckEligibilityPage() {
                         }`}
                       />
                       <CardHeader className="pb-3">
-                        <div className="flex items-start justify-between gap-2 mb-2">
-                          <div className="flex flex-wrap gap-1.5">
-                            <Badge
-                              variant="outline"
-                              className="text-[11px] font-bold border-orange-200 text-orange-700 bg-orange-50/70"
-                            >
-                              {scheme.category_type}
-                            </Badge>
-                            <Badge
-                              variant="outline"
-                              className="text-[11px] font-semibold border-gray-200 text-gray-600"
-                            >
-                              {scheme.scope === "central" ? "Central (NSP)" : "West Bengal"}
-                            </Badge>
-                          </div>
+                        <div className="flex items-start justify-between gap-2 mb-1.5">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-orange-700">
+                            {scheme.category_type} • {scheme.scope === "central" ? "Central" : "West Bengal"}
+                          </span>
 
                           <Badge
                             className={`shrink-0 ${
@@ -617,15 +578,11 @@ export default function CheckEligibilityPage() {
                                 : "bg-red-100 text-red-700 hover:bg-red-100"
                             }`}
                           >
-                            {isEligible && <CheckCircle2 className="h-3.5 w-3.5 mr-1" />}
-                            {isConditional && <AlertTriangle className="h-3.5 w-3.5 mr-1" />}
-                            {!isEligible && !isConditional && <XCircle className="h-3.5 w-3.5 mr-1" />}
                             {scheme.eligibility_status}
                           </Badge>
                         </div>
 
-                        <CardDescription className="flex items-center gap-1.5 text-xs font-semibold text-gray-500">
-                          <Building2 className="h-3.5 w-3.5 text-orange-600" />
+                        <CardDescription className="text-xs font-semibold text-gray-500">
                           {scheme.provider}
                         </CardDescription>
                         <CardTitle className="text-lg text-gray-900 leading-snug">
@@ -635,9 +592,7 @@ export default function CheckEligibilityPage() {
 
                       <CardContent className="flex-1 space-y-3 text-sm">
                         <div className="p-3 rounded-xl bg-orange-50/70 border border-orange-100 flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-orange-800 flex items-center gap-1">
-                            <Banknote className="h-4 w-4" /> Benefits
-                          </span>
+                          <span className="text-xs font-semibold text-orange-800">Benefits</span>
                           <span className="font-bold text-gray-900 text-xs text-right">
                             {scheme.benefit_amount}
                           </span>
@@ -650,9 +605,8 @@ export default function CheckEligibilityPage() {
                         {scheme.failReasons.length > 0 && (
                           <div className="p-2.5 rounded-xl bg-red-50/80 border border-red-100 space-y-1">
                             {scheme.failReasons.map((reason, idx) => (
-                              <p key={idx} className="text-xs text-red-700 flex items-start gap-1.5">
-                                <XCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                                <span>{reason}</span>
+                              <p key={idx} className="text-xs text-red-700">
+                                • {reason}
                               </p>
                             ))}
                           </div>
@@ -661,9 +615,8 @@ export default function CheckEligibilityPage() {
                         {scheme.warnings.length > 0 && (
                           <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-100 space-y-1">
                             {scheme.warnings.map((w, idx) => (
-                              <p key={idx} className="text-xs text-amber-800 flex items-start gap-1.5">
-                                <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                                <span>{w}</span>
+                              <p key={idx} className="text-xs text-amber-800">
+                                • {w}
                               </p>
                             ))}
                           </div>
@@ -672,16 +625,15 @@ export default function CheckEligibilityPage() {
                         {isEligible && scheme.passReasons.length > 0 && (
                           <div className="p-2.5 rounded-xl bg-green-50/70 border border-green-100 space-y-1">
                             {scheme.passReasons.slice(0, 3).map((r, idx) => (
-                              <p key={idx} className="text-xs text-green-800 flex items-start gap-1.5">
-                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                                <span>{r}</span>
+                              <p key={idx} className="text-xs text-green-800">
+                                • {r}
                               </p>
                             ))}
                           </div>
                         )}
 
                         <div className="text-[11px] text-gray-500">
-                          <strong>Required Docs:</strong> {scheme.key_documents.join(", ")}
+                          <strong>Documents:</strong> {scheme.key_documents.join(", ")}
                         </div>
                       </CardContent>
 

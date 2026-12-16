@@ -2,8 +2,9 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { LayoutDashboard, Users, UserPlus, CheckSquare, LogOut, Languages } from "lucide-react";
+import { LayoutDashboard, Users, UserPlus, CheckSquare, LogOut } from "lucide-react";
 import LiquidBackground from "@/components/LiquidBackground";
+import TranslateSwitcher from "@/components/TranslateSwitcher";
 
 export default function AdminLayout({ children }) {
   const router = useRouter();
@@ -19,20 +20,6 @@ export default function AdminLayout({ children }) {
       router.push("/login");
     } else {
       setLoading(false);
-    }
-
-    // Google Translate
-    if (!window.googleTranslateElementInit) {
-      window.googleTranslateElementInit = () => {
-        new window.google.translate.TranslateElement({
-          pageLanguage: 'en',
-          layout: window.google.translate.TranslateElement.InlineLayout.SIMPLE
-        }, 'google_translate_element_admin');
-      };
-      const script = document.createElement('script');
-      script.src = '//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
-      script.async = true;
-      document.body.appendChild(script);
     }
   }, [router]);
 
@@ -57,25 +44,11 @@ export default function AdminLayout({ children }) {
     <div className="flex h-screen overflow-hidden relative">
       <LiquidBackground />
       <style dangerouslySetInnerHTML={{ __html: `
-        .goog-te-gadget { font-size: 0px !important; color: transparent !important; }
-        .goog-te-gadget img { display: none !important; }
-        .goog-te-gadget .goog-logo-link { display: none !important; }
-        .goog-te-combo { 
-          padding: 4px; background: transparent; border: none;
-          color: #374151 !important; font-size: 14px !important; cursor: pointer;
-          outline: none; min-width: 150px;
-        }
-        body { top: 0 !important; }
-        .skiptranslate iframe { display: none !important; }
+        body { top: 0px !important; position: static !important; }
+        .goog-te-banner-frame.skiptranslate,
+        iframe.goog-te-banner-frame,
+        iframe.skiptranslate { display: none !important; visibility: hidden !important; height: 0 !important; }
       `}} />
-
-      {/* Responsive Google Translate */}
-      {isMounted && (
-        <div className="fixed top-2 right-2 lg:top-4 lg:right-4 z-[60] flex items-center gap-1 lg:gap-2 liquid-glass px-2 py-1 lg:px-3 lg:py-1.5 rounded-xl transform scale-75 lg:scale-100 origin-right">
-          <Languages className="h-4 w-4 lg:h-5 lg:w-5 text-orange-600 hidden sm:block" />
-          <div id="google_translate_element_admin"></div>
-        </div>
-      )}
 
       {/* Mobile Sidebar Overlay */}
       {sidebarOpen && (
@@ -133,21 +106,23 @@ export default function AdminLayout({ children }) {
       {/* Main content */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative z-10">
         
-        {/* Mobile App Header */}
+        {/* Mobile App Header with Translate on Top-Left */}
         <header className="lg:hidden liquid-glass border-b border-white/60 p-3 flex items-center justify-between shrink-0 sticky top-0 z-30">
-          <div className="w-10"></div>
+          <div>{isMounted && <TranslateSwitcher compact />}</div>
           <div className="flex items-center gap-2">
-            <img src="/assets/emblem.svg" alt="Emblem" className="h-8 w-auto" />
-            <h1 className="text-base font-bold bg-gradient-to-r from-orange-600 to-red-600 bg-clip-text text-transparent truncate">Admin Portal</h1>
+            <img src="/assets/emblem.svg" alt="Emblem" className="h-7 w-auto" />
+            <h1 className="text-sm font-bold bg-gradient-to-r from-orange-600 to-red-600 bg-clip-text text-transparent truncate">Admin Portal</h1>
           </div>
-          <div className="w-10"></div>
         </header>
 
-        {/* Desktop Header */}
-        <header className="hidden lg:flex liquid-glass border-b border-white/60 px-8 py-4 items-center justify-between shrink-0">
-          <h1 className="text-xl font-semibold text-gray-800">
-            {menuItems.find(item => pathname === item.path || (item.path !== '/admin' && pathname.startsWith(item.path)))?.name || "Overview"}
-          </h1>
+        {/* Desktop Header with Translate on Top-Left */}
+        <header className="hidden lg:flex liquid-glass border-b border-white/60 px-6 py-3.5 items-center justify-between shrink-0">
+          <div className="flex items-center gap-4">
+            {isMounted && <TranslateSwitcher />}
+            <h1 className="text-xl font-semibold text-gray-800">
+              {menuItems.find(item => pathname === item.path || (item.path !== '/admin' && pathname.startsWith(item.path)))?.name || "Overview"}
+            </h1>
+          </div>
         </header>
 
         <main className="flex-1 overflow-y-auto p-4 md:p-8 pb-24 lg:pb-8">

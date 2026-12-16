@@ -5,10 +5,11 @@ import { usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { 
   Menu, X, LogOut, LayoutDashboard, User, FileText, 
-  CheckSquare, MessageSquare, ListChecks, Users, CheckCircle, BarChart, Languages, ShieldCheck
+  CheckSquare, MessageSquare, ListChecks, Users, CheckCircle, BarChart, ShieldCheck
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import LiquidBackground from '@/components/LiquidBackground';
+import TranslateSwitcher from '@/components/TranslateSwitcher';
 
 export default function AppLayoutWrapper({ children }) {
   const [role, setRole] = useState(null);
@@ -21,20 +22,6 @@ export default function AppLayoutWrapper({ children }) {
     if (typeof window !== 'undefined') {
       const storedRole = localStorage.getItem('role') || 'STUDENT';
       setRole(storedRole);
-
-      // Load Google Translate script dynamically to avoid React hydration mismatch
-      if (!window.googleTranslateElementInit) {
-        window.googleTranslateElementInit = () => {
-          new window.google.translate.TranslateElement({ 
-            pageLanguage: 'en',
-            layout: window.google.translate.TranslateElement.InlineLayout.SIMPLE
-          }, 'google_translate_element');
-        };
-        const script = document.createElement('script');
-        script.src = '//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
-        script.async = true;
-        document.body.appendChild(script);
-      }
     }
   }, [pathname]);
 
@@ -142,34 +129,15 @@ export default function AppLayoutWrapper({ children }) {
     <div className="flex h-screen overflow-hidden relative">
       <LiquidBackground />
 
-      {/* Google Translate Script & Styles */}
+      {/* Hide Google Translate default floating banner bar cleanly */}
       <style dangerouslySetInnerHTML={{
         __html: `
-          .goog-te-gadget { font-size: 0px !important; color: transparent !important; }
-          .goog-te-gadget img { display: none !important; }
-          .goog-te-gadget .goog-logo-link { display: none !important; }
-          .goog-te-combo { 
-            padding: 4px; 
-            background: transparent; 
-            border: none;
-            color: #374151 !important; 
-            font-size: 14px !important; 
-            cursor: pointer;
-            outline: none;
-            min-width: 150px;
-          }
-          body { top: 0 !important; }
-          .skiptranslate iframe { display: none !important; }
+          body { top: 0px !important; position: static !important; }
+          .goog-te-banner-frame.skiptranslate,
+          iframe.goog-te-banner-frame,
+          iframe.skiptranslate { display: none !important; visibility: hidden !important; height: 0 !important; }
         `
       }} />
-
-      {/* Responsive Google Translate (Fixed in Top Right - Liquid Glass Badge) */}
-      {isMounted && (
-        <div className="fixed top-2 right-2 lg:top-4 lg:right-4 z-[60] flex items-center gap-1 lg:gap-2 liquid-glass px-2 py-1 lg:px-3 lg:py-1.5 rounded-xl transform scale-75 lg:scale-100 origin-right">
-          <Languages className="h-4 w-4 lg:h-5 lg:w-5 text-orange-600 hidden sm:block" />
-          <div id="google_translate_element"></div>
-        </div>
-      )}
 
       {/* Mobile Sidebar Overlay */}
       {sidebarOpen && (
@@ -209,16 +177,20 @@ export default function AppLayoutWrapper({ children }) {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative z-10">
         
-        {/* App-like Mobile Header - Symmetrical Liquid Glass */}
-        <header className="lg:hidden liquid-glass border-b border-white/60 p-3 flex items-center justify-between shrink-0 sticky top-0 z-30">
-          <div className="w-10"></div>
+        {/* Top Bar (Mobile + Desktop): Functional Translate Button on Top-Left */}
+        <header className="liquid-glass border-b border-white/60 px-3 py-2.5 lg:px-6 lg:py-3 flex items-center justify-between shrink-0 sticky top-0 z-30">
           <div className="flex items-center gap-2">
-            <img src="/assets/emblem.svg" alt="Emblem" className="h-8 w-auto" />
-            <h1 className="text-base font-bold bg-gradient-to-r from-orange-600 to-red-600 bg-clip-text text-transparent truncate">
+            {isMounted && <TranslateSwitcher compact />}
+          </div>
+          <div className="flex items-center gap-2 lg:hidden">
+            <img src="/assets/emblem.svg" alt="Emblem" className="h-7 w-auto" />
+            <h1 className="text-sm font-bold bg-gradient-to-r from-orange-600 to-red-600 bg-clip-text text-transparent truncate">
               Scholarship Portal
             </h1>
           </div>
-          <div className="w-10 flex justify-end"></div>
+          <div className="hidden lg:flex items-center gap-2 text-xs font-semibold text-gray-500">
+            <span>Unified Scholarship Portal</span>
+          </div>
         </header>
 
         {/* Page Content */}

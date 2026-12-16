@@ -4,16 +4,15 @@ import { motion } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  CheckCircle2, AlertTriangle, Building2, Banknote, Clock,
-  ArrowRight, ArrowLeft, Search, ShieldCheck, ExternalLink
-} from "lucide-react";
+import { ArrowRight, ArrowLeft, Search, ExternalLink, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import ScopeToggleBanner from "@/components/ScopeToggleBanner";
 import { SCHOLARSHIPS_DATA } from "@/lib/scholarships";
+
+const Req = () => <span className="text-red-600 font-bold ml-0.5">*</span>;
 
 export default function Apply() {
   const [scope, setScope] = useState("central");
@@ -23,11 +22,14 @@ export default function Apply() {
   const [viewState, setViewState] = useState("list");
   const [selectedSch, setSelectedSch] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
+  const [submitValidationMsg, setSubmitValidationMsg] = useState("");
 
   const [personal, setPersonal] = useState({
     full_name: "", dob: "", father_name: "", mother_name: "", institution: "",
     state: "", district: "", aadhar_no: "", apaar_id: "", family_income: "",
-    caste: "", religion: "", bank_name: "", account_no: "", ifsc_code: ""
+    caste: "", religion: "", bank_name: "", account_no: "", ifsc_code: "",
+    email: "", gender: "", mobile: "", address: ""
   });
 
   const [education, setEducation] = useState({
@@ -84,7 +86,6 @@ export default function Apply() {
     const applied = JSON.parse(localStorage.getItem("student_applied_scholarships") || "[]");
     setAppliedScholarships(applied);
 
-    // Check URL params for deep-linked scheme or scope from Check Eligibility page
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const paramScope = params.get("scope");
@@ -106,7 +107,7 @@ export default function Apply() {
 
   const fetchProfileForApplication = () => {
     const savedPersonal = localStorage.getItem("student_personal");
-    if (savedPersonal) setPersonal(JSON.parse(savedPersonal));
+    if (savedPersonal) setPersonal((prev) => ({ ...prev, ...JSON.parse(savedPersonal) }));
 
     const savedApp = localStorage.getItem("student_applicability");
     let loadedApp = { ...applicability };
@@ -154,6 +155,8 @@ export default function Apply() {
   const handleOpenApply = (s) => {
     setSelectedSch(s);
     fetchProfileForApplication();
+    setFormErrors({});
+    setSubmitValidationMsg("");
     setViewState("apply");
   };
 
@@ -209,7 +212,61 @@ export default function Apply() {
     }, 300);
   };
 
+  const validateApplicationForm = () => {
+    const errs = {};
+    const requiredPersonal = [
+      { key: "full_name", label: "Full Name" },
+      { key: "email", label: "Email" },
+      { key: "dob", label: "Date of Birth" },
+      { key: "gender", label: "Gender" },
+      { key: "mobile", label: "Mobile No." },
+      { key: "father_name", label: "Father's Name" },
+      { key: "institution", label: "Institute Name" },
+      { key: "state", label: "State" },
+      { key: "district", label: "District" },
+      { key: "aadhar_no", label: "Aadhaar Card No" },
+      { key: "family_income", label: "Family Income" },
+      { key: "caste", label: "Caste Category" },
+      { key: "bank_name", label: "Bank Name" },
+      { key: "account_no", label: "Account Number" },
+      { key: "ifsc_code", label: "IFSC Code" },
+    ];
+
+    const missingLabels = [];
+    requiredPersonal.forEach(({ key, label }) => {
+      if (!String(personal[key] || "").trim()) {
+        errs[key] = true;
+        missingLabels.push(label);
+      }
+    });
+
+    const requiredEducation = [
+      { key: "currentCourse", label: "Current Course" },
+      { key: "currentYear", label: "Current Year/Class" },
+      { key: "currentAcademicYear", label: "Current Academic Year" },
+      { key: "prevPercentage", label: "Previous Class Percentage" },
+    ];
+    requiredEducation.forEach(({ key, label }) => {
+      if (!String(education[key] || "").trim()) {
+        errs[key] = true;
+        missingLabels.push(label);
+      }
+    });
+
+    setFormErrors(errs);
+    if (missingLabels.length > 0) {
+      setSubmitValidationMsg(
+        `Please complete all mandatory (*) fields before submitting: ${missingLabels.join(", ")}.`
+      );
+      return false;
+    }
+    setSubmitValidationMsg("");
+    return true;
+  };
+
   const submitApplication = async () => {
+    if (!validateApplicationForm()) return;
+
     setIsSubmitting(true);
     try {
       localStorage.setItem("student_personal", JSON.stringify(personal));
@@ -258,7 +315,7 @@ export default function Apply() {
         localStorage.setItem("global_applications", JSON.stringify(filteredApps));
 
         setViewState("success");
-      }, 1000);
+      }, 800);
     } catch (err) {
       console.error(err);
       alert("Error submitting application.");
@@ -267,13 +324,12 @@ export default function Apply() {
     }
   };
 
-  // Pre-submission warning helper
   const getPreSubmissionWarnings = () => {
     const warnings = [];
-    if (!personal.aadhar_no) warnings.push("Aadhaar Card Number is missing (prevents Aadhaar-bank mismatch checks).");
+    if (!personal.aadhar_no) warnings.push("Aadhaar Card Number is missing (mandatory for e-KYC checks).");
     if (!personal.family_income) warnings.push("Annual Family Income is not entered.");
     if (!personal.bank_name || !personal.account_no || !personal.ifsc_code) {
-      warnings.push("Complete Bank Details (Bank Name, Account No, IFSC) are required for DBT.");
+      warnings.push("Complete Bank Details (Bank Name, Account No, IFSC) are mandatory for DBT.");
     }
     if (!uploadedFiles.incomeCert) warnings.push("Income Certificate has not been uploaded yet.");
     if (!uploadedFiles.identity) warnings.push("Student Identity Proof (Aadhaar/ID) is not uploaded yet.");
@@ -282,10 +338,10 @@ export default function Apply() {
 
   const renderAcademicSection = (title, stateKey) => (
     <Card>
-      <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
+      <CardHeader><CardTitle className="text-lg">{title}</CardTitle></CardHeader>
       <CardContent className="space-y-4">
         <div>
-          <Label>Document &amp; Section Status</Label>
+          <Label>Section Status</Label>
           <select
             className="w-full p-2 border rounded-md mt-1 text-sm bg-white"
             value={applicability[stateKey]}
@@ -297,10 +353,10 @@ export default function Apply() {
         </div>
         {applicability[stateKey] === "Applicable" && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
-            <div><Label>Board/University</Label><Input value={acadDetails[stateKey].board} onChange={(e) => setAcadDetails({ ...acadDetails, [stateKey]: { ...acadDetails[stateKey], board: e.target.value } })} placeholder="E.g., CBSE / WBBSE" /></div>
-            <div><Label>School/College Name</Label><Input value={acadDetails[stateKey].school} onChange={(e) => setAcadDetails({ ...acadDetails, [stateKey]: { ...acadDetails[stateKey], school: e.target.value } })} placeholder="School Name" /></div>
-            <div><Label>Passing Year</Label><Input value={acadDetails[stateKey].year} onChange={(e) => setAcadDetails({ ...acadDetails, [stateKey]: { ...acadDetails[stateKey], year: e.target.value } })} placeholder="YYYY" /></div>
-            <div><Label>Percentage/CGPA</Label><Input value={acadDetails[stateKey].perc} onChange={(e) => setAcadDetails({ ...acadDetails, [stateKey]: { ...acadDetails[stateKey], perc: e.target.value } })} placeholder="E.g., 85%" /></div>
+            <div><Label>Board/University<Req /></Label><Input value={acadDetails[stateKey].board} onChange={(e) => setAcadDetails({ ...acadDetails, [stateKey]: { ...acadDetails[stateKey], board: e.target.value } })} placeholder="E.g., CBSE / WBBSE" /></div>
+            <div><Label>School/College Name<Req /></Label><Input value={acadDetails[stateKey].school} onChange={(e) => setAcadDetails({ ...acadDetails, [stateKey]: { ...acadDetails[stateKey], school: e.target.value } })} placeholder="School Name" /></div>
+            <div><Label>Passing Year<Req /></Label><Input value={acadDetails[stateKey].year} onChange={(e) => setAcadDetails({ ...acadDetails, [stateKey]: { ...acadDetails[stateKey], year: e.target.value } })} placeholder="YYYY" /></div>
+            <div><Label>Percentage/CGPA<Req /></Label><Input value={acadDetails[stateKey].perc} onChange={(e) => setAcadDetails({ ...acadDetails, [stateKey]: { ...acadDetails[stateKey], perc: e.target.value } })} placeholder="E.g., 85%" /></div>
           </div>
         )}
       </CardContent>
@@ -311,10 +367,10 @@ export default function Apply() {
     return (
       <div className="container mx-auto py-16 px-4 text-center">
         <div className="liquid-glass p-10 rounded-3xl max-w-xl mx-auto">
-          <CheckCircle2 className="mx-auto h-20 w-20 text-green-500 mb-6" />
+          <CheckCircle2 className="mx-auto h-16 w-16 text-green-600 mb-5" />
           <h1 className="text-3xl font-bold mb-4 text-gray-900">Application Submitted!</h1>
           <p className="text-gray-600 mb-6 text-base md:text-lg">
-            Your guided application dossier for <b>{selectedSch?.name}</b> has been submitted to the institutional verification queue.
+            Your guided application dossier for <b>{selectedSch?.name}</b> has been submitted for verification.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Link href="/status">
@@ -353,8 +409,8 @@ export default function Apply() {
                 {selectedSch.category_type}
               </Badge>
             </div>
-            <CardDescription className="flex items-center gap-2 text-red-600 font-bold uppercase tracking-wider">
-              <Building2 className="h-5 w-5" /> {selectedSch.provider}
+            <CardDescription className="text-red-600 font-bold uppercase tracking-wider text-xs">
+              {selectedSch.provider}
             </CardDescription>
             <CardTitle className="text-2xl md:text-3xl text-gray-900">{selectedSch.name}</CardTitle>
           </CardHeader>
@@ -401,9 +457,8 @@ export default function Apply() {
             )}
           </CardContent>
           <CardFooter className="bg-white/60 flex flex-col sm:flex-row justify-between items-center gap-4 p-6 border-t">
-            <div className="text-gray-600 text-sm font-medium flex items-center gap-2">
-              <Clock className="h-4 w-4 text-orange-600" />
-              <span>Window / Deadline: {selectedSch.deadline}</span>
+            <div className="text-gray-600 text-sm font-medium">
+              Window / Deadline: <strong>{selectedSch.deadline}</strong>
             </div>
             <div className="flex items-center gap-3 w-full sm:w-auto">
               {selectedSch.official_portal && (
@@ -446,49 +501,60 @@ export default function Apply() {
         </Button>
         <div className="mb-6">
           <Badge className="mb-2 bg-orange-100 text-orange-800 hover:bg-orange-100">
-            {selectedSch.scope === "central" ? "Central Scheme Guided Application" : "West Bengal Scheme Guided Application"}
+            {selectedSch.scope === "central" ? "Central Scheme Application" : "West Bengal Scheme Application"}
           </Badge>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900">
             Application Form: {selectedSch?.name}
           </h1>
+          <p className="text-sm text-gray-600 mt-1">
+            Fields marked with <span className="text-red-600 font-bold">*</span> are mandatory to submit your application.
+          </p>
         </div>
 
-        {/* Pre-Submission Rejection Checker */}
         {preWarnings.length > 0 && (
           <Card className="mb-6 border-amber-300 bg-amber-50/70">
-            <CardContent className="p-4 flex items-start gap-3">
-              <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-              <div className="space-y-1 text-xs md:text-sm text-amber-900">
-                <p className="font-bold">Pre-Submission Readiness Checker (Fix before final submission):</p>
-                <ul className="list-disc pl-4 space-y-0.5">
-                  {preWarnings.map((w, i) => (
-                    <li key={i}>{w}</li>
-                  ))}
-                </ul>
-              </div>
+            <CardContent className="p-4 text-xs md:text-sm text-amber-900 space-y-1">
+              <p className="font-bold">Pre-Submission Readiness Checker:</p>
+              <ul className="list-disc pl-4 space-y-0.5">
+                {preWarnings.map((w, i) => (
+                  <li key={i}>{w}</li>
+                ))}
+              </ul>
             </CardContent>
           </Card>
         )}
 
         <Tabs defaultValue="personal" className="w-full">
           <TabsList className="grid w-full grid-cols-3 mb-8">
-            <TabsTrigger value="personal">Personal Info</TabsTrigger>
-            <TabsTrigger value="education">Education</TabsTrigger>
-            <TabsTrigger value="documents">My Documents</TabsTrigger>
+            <TabsTrigger value="personal">Personal Info *</TabsTrigger>
+            <TabsTrigger value="education">Education *</TabsTrigger>
+            <TabsTrigger value="documents">My Documents *</TabsTrigger>
           </TabsList>
 
           <TabsContent value="personal">
             <Card>
-              <CardHeader><CardTitle>Personal Information</CardTitle></CardHeader>
+              <CardHeader>
+                <CardTitle>Personal &amp; Bank Information</CardTitle>
+                <CardDescription>All mandatory (<span className="text-red-600 font-bold">*</span>) fields must match your Aadhaar and Bank records.</CardDescription>
+              </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <div><Label>Full Name</Label><Input value={personal.full_name} onChange={(e) => setPersonal({ ...personal, full_name: e.target.value })} placeholder="John Doe" /></div>
-                  <div><Label>Email</Label><Input type="email" value={personal.email || ""} onChange={(e) => setPersonal({ ...personal, email: e.target.value })} placeholder="student@example.com" /></div>
-                  <div><Label>Date of Birth</Label><Input type="date" value={personal.dob} onChange={(e) => setPersonal({ ...personal, dob: e.target.value })} /></div>
                   <div>
-                    <Label>Gender</Label>
+                    <Label>Full Name<Req /></Label>
+                    <Input className={formErrors.full_name ? "border-red-500" : ""} value={personal.full_name} onChange={(e) => setPersonal({ ...personal, full_name: e.target.value })} placeholder="Full Name" />
+                  </div>
+                  <div>
+                    <Label>Email<Req /></Label>
+                    <Input className={formErrors.email ? "border-red-500" : ""} type="email" value={personal.email || ""} onChange={(e) => setPersonal({ ...personal, email: e.target.value })} placeholder="student@example.com" />
+                  </div>
+                  <div>
+                    <Label>Date of Birth<Req /></Label>
+                    <Input className={formErrors.dob ? "border-red-500" : ""} type="date" value={personal.dob} onChange={(e) => setPersonal({ ...personal, dob: e.target.value })} />
+                  </div>
+                  <div>
+                    <Label>Gender<Req /></Label>
                     <select
-                      className="w-full border border-gray-300 rounded-md p-2 text-sm bg-white mt-1"
+                      className={`w-full border rounded-md p-2 text-sm bg-white mt-1 ${formErrors.gender ? "border-red-500" : "border-gray-300"}`}
                       value={personal.gender || ""}
                       onChange={(e) => setPersonal({ ...personal, gender: e.target.value })}
                     >
@@ -498,15 +564,30 @@ export default function Apply() {
                       <option value="Other">Other</option>
                     </select>
                   </div>
-                  <div><Label>Mobile No.</Label><Input type="tel" value={personal.mobile || ""} onChange={(e) => setPersonal({ ...personal, mobile: e.target.value })} placeholder="10-digit number" /></div>
-                  <div><Label>Father&apos;s Name</Label><Input value={personal.father_name} onChange={(e) => setPersonal({ ...personal, father_name: e.target.value })} placeholder="Father Name" /></div>
-                  <div><Label>Mother&apos;s Name</Label><Input value={personal.mother_name} onChange={(e) => setPersonal({ ...personal, mother_name: e.target.value })} placeholder="Mother Name" /></div>
-                  <div><Label>Institute Name</Label><Input value={personal.institution} onChange={(e) => setPersonal({ ...personal, institution: e.target.value })} placeholder="Current Institute" /></div>
-                  <div><Label>Full Address</Label><Input value={personal.address || ""} onChange={(e) => setPersonal({ ...personal, address: e.target.value })} placeholder="Street Address" /></div>
                   <div>
-                    <Label>State</Label>
+                    <Label>Mobile No.<Req /></Label>
+                    <Input className={formErrors.mobile ? "border-red-500" : ""} type="tel" value={personal.mobile || ""} onChange={(e) => setPersonal({ ...personal, mobile: e.target.value })} placeholder="10-digit number" />
+                  </div>
+                  <div>
+                    <Label>Father&apos;s Name<Req /></Label>
+                    <Input className={formErrors.father_name ? "border-red-500" : ""} value={personal.father_name} onChange={(e) => setPersonal({ ...personal, father_name: e.target.value })} placeholder="Father Name" />
+                  </div>
+                  <div>
+                    <Label>Mother&apos;s Name</Label>
+                    <Input value={personal.mother_name} onChange={(e) => setPersonal({ ...personal, mother_name: e.target.value })} placeholder="Mother Name" />
+                  </div>
+                  <div>
+                    <Label>Institute Name<Req /></Label>
+                    <Input className={formErrors.institution ? "border-red-500" : ""} value={personal.institution} onChange={(e) => setPersonal({ ...personal, institution: e.target.value })} placeholder="Current Institute" />
+                  </div>
+                  <div>
+                    <Label>Full Address</Label>
+                    <Input value={personal.address || ""} onChange={(e) => setPersonal({ ...personal, address: e.target.value })} placeholder="Street / Village Address" />
+                  </div>
+                  <div>
+                    <Label>State<Req /></Label>
                     <select
-                      className="w-full border border-gray-300 rounded-md p-2 text-sm bg-white mt-1"
+                      className={`w-full border rounded-md p-2 text-sm bg-white mt-1 ${formErrors.state ? "border-red-500" : "border-gray-300"}`}
                       value={personal.state || ""}
                       onChange={(e) => setPersonal({ ...personal, state: e.target.value, district: "" })}
                     >
@@ -515,9 +596,9 @@ export default function Apply() {
                     </select>
                   </div>
                   <div>
-                    <Label>District</Label>
+                    <Label>District<Req /></Label>
                     <select
-                      className="w-full border border-gray-300 rounded-md p-2 text-sm bg-white mt-1"
+                      className={`w-full border rounded-md p-2 text-sm bg-white mt-1 ${formErrors.district ? "border-red-500" : "border-gray-300"}`}
                       value={personal.district || ""}
                       onChange={(e) => setPersonal({ ...personal, district: e.target.value })}
                     >
@@ -525,14 +606,38 @@ export default function Apply() {
                       {indianStates.find((s) => s.state === personal.state)?.districts?.map((d) => <option key={d} value={d}>{d}</option>)}
                     </select>
                   </div>
-                  <div><Label>Aadhaar Card No</Label><Input value={personal.aadhar_no} onChange={(e) => setPersonal({ ...personal, aadhar_no: e.target.value })} placeholder="XXXX XXXX XXXX" /></div>
-                  <div><Label>APAAR ID No</Label><Input value={personal.apaar_id} onChange={(e) => setPersonal({ ...personal, apaar_id: e.target.value })} placeholder="Enter APAAR ID" /></div>
-                  <div><Label>Family Income (Annual ₹)</Label><Input type="number" value={personal.family_income} onChange={(e) => setPersonal({ ...personal, family_income: e.target.value })} placeholder="₹" /></div>
-                  <div><Label>Caste Category</Label><Input value={personal.caste} onChange={(e) => setPersonal({ ...personal, caste: e.target.value })} placeholder="E.g., ST, SC, OBC, General" /></div>
-                  <div><Label>Religion</Label><Input value={personal.religion} onChange={(e) => setPersonal({ ...personal, religion: e.target.value })} placeholder="Religion" /></div>
-                  <div><Label>Bank Name</Label><Input value={personal.bank_name || ""} onChange={(e) => setPersonal({ ...personal, bank_name: e.target.value })} placeholder="E.g., State Bank of India" /></div>
-                  <div><Label>Account Number</Label><Input value={personal.account_no || ""} onChange={(e) => setPersonal({ ...personal, account_no: e.target.value })} placeholder="Account Number" /></div>
-                  <div><Label>IFSC Code</Label><Input value={personal.ifsc_code || ""} onChange={(e) => setPersonal({ ...personal, ifsc_code: e.target.value })} placeholder="Bank IFSC Code" /></div>
+                  <div>
+                    <Label>Aadhaar Card No<Req /></Label>
+                    <Input className={formErrors.aadhar_no ? "border-red-500" : ""} value={personal.aadhar_no} onChange={(e) => setPersonal({ ...personal, aadhar_no: e.target.value })} placeholder="XXXX XXXX XXXX" />
+                  </div>
+                  <div>
+                    <Label>APAAR ID No</Label>
+                    <Input value={personal.apaar_id} onChange={(e) => setPersonal({ ...personal, apaar_id: e.target.value })} placeholder="Enter APAAR ID" />
+                  </div>
+                  <div>
+                    <Label>Family Income (Annual ₹)<Req /></Label>
+                    <Input className={formErrors.family_income ? "border-red-500" : ""} type="number" value={personal.family_income} onChange={(e) => setPersonal({ ...personal, family_income: e.target.value })} placeholder="₹" />
+                  </div>
+                  <div>
+                    <Label>Caste Category<Req /></Label>
+                    <Input className={formErrors.caste ? "border-red-500" : ""} value={personal.caste} onChange={(e) => setPersonal({ ...personal, caste: e.target.value })} placeholder="E.g., ST, SC, OBC, General" />
+                  </div>
+                  <div>
+                    <Label>Religion</Label>
+                    <Input value={personal.religion} onChange={(e) => setPersonal({ ...personal, religion: e.target.value })} placeholder="Religion" />
+                  </div>
+                  <div>
+                    <Label>Bank Name<Req /></Label>
+                    <Input className={formErrors.bank_name ? "border-red-500" : ""} value={personal.bank_name || ""} onChange={(e) => setPersonal({ ...personal, bank_name: e.target.value })} placeholder="E.g., State Bank of India" />
+                  </div>
+                  <div>
+                    <Label>Account Number<Req /></Label>
+                    <Input className={formErrors.account_no ? "border-red-500" : ""} value={personal.account_no || ""} onChange={(e) => setPersonal({ ...personal, account_no: e.target.value })} placeholder="Account Number" />
+                  </div>
+                  <div>
+                    <Label>IFSC Code<Req /></Label>
+                    <Input className={formErrors.ifsc_code ? "border-red-500" : ""} value={personal.ifsc_code || ""} onChange={(e) => setPersonal({ ...personal, ifsc_code: e.target.value })} placeholder="Bank IFSC Code" />
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -541,13 +646,28 @@ export default function Apply() {
           <TabsContent value="education">
             <div className="space-y-6">
               <Card>
-                <CardHeader><CardTitle>Current Academic Details</CardTitle></CardHeader>
+                <CardHeader>
+                  <CardTitle>Current Academic Details</CardTitle>
+                  <CardDescription>All current course fields marked with <Req /> are mandatory.</CardDescription>
+                </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div><Label>Current Course</Label><Input value={education.currentCourse || ""} onChange={(e) => setEducation({ ...education, currentCourse: e.target.value })} placeholder="E.g., B.Tech, B.Sc" /></div>
-                    <div><Label>Current Year/Class</Label><Input value={education.currentYear || ""} onChange={(e) => setEducation({ ...education, currentYear: e.target.value })} placeholder="E.g., 2nd Year, Class 11" /></div>
-                    <div><Label>Current Academic Year</Label><Input value={education.currentAcademicYear || ""} onChange={(e) => setEducation({ ...education, currentAcademicYear: e.target.value })} placeholder="E.g., 2026-2027" /></div>
-                    <div><Label>Previous Class Percentage</Label><Input value={education.prevPercentage || ""} onChange={(e) => setEducation({ ...education, prevPercentage: e.target.value })} placeholder="E.g., 85%" /></div>
+                    <div>
+                      <Label>Current Course<Req /></Label>
+                      <Input className={formErrors.currentCourse ? "border-red-500" : ""} value={education.currentCourse || ""} onChange={(e) => setEducation({ ...education, currentCourse: e.target.value })} placeholder="E.g., B.Tech, B.Sc" />
+                    </div>
+                    <div>
+                      <Label>Current Year/Class<Req /></Label>
+                      <Input className={formErrors.currentYear ? "border-red-500" : ""} value={education.currentYear || ""} onChange={(e) => setEducation({ ...education, currentYear: e.target.value })} placeholder="E.g., 2nd Year, Class 11" />
+                    </div>
+                    <div>
+                      <Label>Current Academic Year<Req /></Label>
+                      <Input className={formErrors.currentAcademicYear ? "border-red-500" : ""} value={education.currentAcademicYear || ""} onChange={(e) => setEducation({ ...education, currentAcademicYear: e.target.value })} placeholder="E.g., 2026-2027" />
+                    </div>
+                    <div>
+                      <Label>Previous Class Percentage<Req /></Label>
+                      <Input className={formErrors.prevPercentage ? "border-red-500" : ""} value={education.prevPercentage || ""} onChange={(e) => setEducation({ ...education, prevPercentage: e.target.value })} placeholder="E.g., 85%" />
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -563,7 +683,7 @@ export default function Apply() {
               <CardHeader className="flex flex-row items-center justify-between">
                 <div>
                   <CardTitle>My Documents</CardTitle>
-                  <CardDescription>Centralized Document Management System</CardDescription>
+                  <CardDescription>Items marked Required (<Req />) are mandatory for verification.</CardDescription>
                 </div>
                 <Button variant="outline" className="flex items-center gap-2 border-blue-600 text-blue-700 hover:bg-blue-50" onClick={() => window.open("https://www.digilocker.gov.in/", "_blank")}>
                   <img src="/assets/digilocker.svg" alt="DigiLocker" className="w-5 h-5 object-contain" />
@@ -592,13 +712,16 @@ export default function Apply() {
                     return (
                       <div key={idx} className="flex justify-between items-center p-3 border rounded-lg bg-gray-50/80">
                         <div>
-                          <p className="font-medium text-sm text-gray-900">{doc.name}</p>
+                          <p className="font-medium text-sm text-gray-900">
+                            {doc.name}
+                            {doc.isMandatory && <Req />}
+                          </p>
                           <p className="text-xs text-gray-500 mb-2">{doc.type}</p>
                         </div>
                         <div className="flex flex-col items-end gap-2">
                           <div className="flex items-center gap-3">
                             {doc.isMandatory ? (
-                              <span className="text-xs font-bold text-gray-800 bg-gray-200 px-2 py-1.5 rounded uppercase tracking-wider">Required</span>
+                              <span className="text-xs font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-1.5 rounded uppercase tracking-wider">Required</span>
                             ) : (
                               <select
                                 className="text-xs font-medium p-1.5 border rounded bg-white text-gray-700"
@@ -641,10 +764,15 @@ export default function Apply() {
 
         <Card className="mt-8">
           <CardHeader><CardTitle>Declaration</CardTitle></CardHeader>
-          <CardContent>
+          <CardContent className="space-y-3">
             <p className="text-gray-600 text-sm">
-              I hereby declare that the information provided above and the documents attached are true and correct. By clicking Confirm &amp; Submit, my fields will be saved to my profile and routed for institutional pre-verification.
+              I hereby declare that the information provided above and the documents attached are true and correct. By clicking Confirm &amp; Submit, my fields will be saved to my profile and routed for verification.
             </p>
+            {submitValidationMsg && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs md:text-sm font-semibold text-red-700">
+                {submitValidationMsg}
+              </div>
+            )}
           </CardContent>
           <CardFooter>
             <Button
@@ -689,10 +817,10 @@ export default function Apply() {
         centralCount={centralList.length}
         stateCount={stateList.length}
         title="Apply for Scholarships"
-        subtitle="Switch between Central Level (India) and State Level (West Bengal) schemes, check eligibility, and submit with auto-filled credentials."
+        subtitle="Switch between Central Level (India) and State Level (West Bengal) schemes, check eligibility, and apply with auto-filled details."
       />
 
-      {/* Quick Action Bar: Search, Merit/Welfare Filter & Check Eligibility CTA */}
+      {/* Search, Merit/Welfare Filter & Check Eligibility CTA */}
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 p-3.5 rounded-2xl liquid-glass mb-8">
         <div className="relative flex-1">
           <Search className="h-4 w-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -723,7 +851,7 @@ export default function Apply() {
 
           <Link href="/eligibility">
             <Button variant="outline" className="liquid-shimmer rounded-xl border-orange-300 text-orange-700 hover:bg-orange-50 font-bold text-xs">
-              <ShieldCheck className="h-4 w-4 mr-1.5" /> Check My Eligibility
+              Check My Eligibility
             </Button>
           </Link>
         </div>
@@ -756,8 +884,8 @@ export default function Apply() {
                   />
                   <CardHeader className="pl-7 pt-6 pb-3">
                     <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <CardDescription className="flex items-center gap-1.5 text-red-600 font-semibold tracking-wide uppercase text-xs">
-                        <Building2 className="h-3.5 w-3.5 shrink-0" /> {s.provider}
+                      <CardDescription className="text-red-600 font-semibold tracking-wide uppercase text-xs">
+                        {s.provider}
                       </CardDescription>
                       <Badge
                         variant="outline"
@@ -777,15 +905,11 @@ export default function Apply() {
                     </p>
                     <div className="grid grid-cols-2 gap-3">
                       <div className="bg-red-50/80 p-3 rounded-xl border border-red-100">
-                        <p className="text-[11px] text-red-800 flex items-center gap-1 font-medium mb-1">
-                          <Banknote className="h-3 w-3" /> Benefit
-                        </p>
+                        <p className="text-[11px] text-red-800 font-semibold mb-1">Benefit</p>
                         <p className="font-bold text-gray-900 text-xs">{s.benefit_amount}</p>
                       </div>
                       <div className="bg-orange-50/80 p-3 rounded-xl border border-orange-100">
-                        <p className="text-[11px] text-orange-800 flex items-center gap-1 font-medium mb-1">
-                          <CheckCircle2 className="h-3 w-3" /> Income Cap
-                        </p>
+                        <p className="text-[11px] text-orange-800 font-semibold mb-1">Income Cap</p>
                         <p className="font-bold text-gray-900 text-xs">
                           {s.income_limit ? `Up to ₹${(s.income_limit / 100000).toFixed(2)}L` : "Varies / Waived"}
                         </p>
