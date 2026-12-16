@@ -37,8 +37,6 @@ Logged-in Student Context:
 
     if (apiKey && apiKey !== 'YOUR_GEMINI_API_KEY') {
       const contents = [
-        { role: 'user', parts: [{ text: systemPrompt }] },
-        { role: 'model', parts: [{ text: `Understood. I am JAGO and I will assist the student accurately in ${language}.` }] },
         ...history.slice(-8).map((m) => ({
           role: m.isBot ? 'model' : 'user',
           parts: [{ text: String(m.text || '').replace(/<[^>]+>/g, '') }],
@@ -46,11 +44,11 @@ Logged-in Student Context:
         { role: 'user', parts: [{ text: userText }] },
       ];
 
-      const models = ['gemini-3.5-flash-lite', 'gemini-2.0-flash'];
+      const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-2.0-flash'];
       for (const model of models) {
         try {
           const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 14000);
+          const timer = setTimeout(() => controller.abort(), 15000);
           const res = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
             {
@@ -59,7 +57,10 @@ Logged-in Student Context:
                 'Content-Type': 'application/json',
                 'x-goog-api-key': apiKey,
               },
-              body: JSON.stringify({ contents }),
+              body: JSON.stringify({
+                system_instruction: { parts: [{ text: systemPrompt }] },
+                contents,
+              }),
               signal: controller.signal,
             }
           );
@@ -76,7 +77,7 @@ Logged-in Student Context:
             });
           }
         } catch {
-          // Try next model or fallback
+          // Try next attempt or fallback
         }
       }
     }
